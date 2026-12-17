@@ -396,8 +396,10 @@ def _resolve_and_validate_video_params(
                 effective_aspect,
                 effective_res,
                 None,
-                f"duration must be between {MIN_DURATION} and {MAX_DURATION} seconds "
-                f"for Gemini Omni 1.2 Flash (got {raw_duration})",
+                (
+                    f"duration must be between {MIN_DURATION} and {MAX_DURATION} seconds "
+                    f"for Gemini Omni 1.2 Flash (got {raw_duration})"
+                ),
             )
         effective_duration = _clamp_duration(raw_duration)
 
@@ -412,8 +414,10 @@ def _resolve_and_validate_video_params(
                 effective_aspect,
                 effective_res,
                 None,
-                f"First-and-last-frame interpolation supports {MIN_DURATION}–{MAX_KEYFRAME_DURATION}s "
-                f"duration (got {effective_duration}s)",
+                (
+                    f"First-and-last-frame interpolation supports {MIN_DURATION}–{MAX_KEYFRAME_DURATION}s "
+                    f"duration (got {effective_duration}s)"
+                ),
             )
         effective_duration = MAX_KEYFRAME_DURATION
 
@@ -426,8 +430,10 @@ def _resolve_and_validate_video_params(
             effective_aspect,
             effective_res,
             None,
-            f"11–15s videos support at most {MAX_REFERENCE_VIDEOS_LONG} reference video "
-            f"(got {len(validated.ref_videos)}); use 3–10s for up to {MAX_REFERENCE_VIDEOS_SHORT} reference videos",
+            (
+                f"11–15s videos support at most {MAX_REFERENCE_VIDEOS_LONG} reference video "
+                f"(got {len(validated.ref_videos)}); use 3–10s for up to {MAX_REFERENCE_VIDEOS_SHORT} reference videos"
+            ),
         )
 
     return effective_aspect, effective_res, effective_duration, None

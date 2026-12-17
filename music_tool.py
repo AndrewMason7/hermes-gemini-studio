@@ -348,6 +348,14 @@ class _ResolvedMusicRequest(NamedTuple):
     routed_from: str | None
 
 
+def _deprecated_model_error(model_id: str) -> str:
+    return (
+        f"{model_id} is retired/deprecated and no longer supported. "
+        f"Use '{DEFAULT_MODEL}' (flagship), '{IMAGE_TO_MUSIC_MODEL}' (image-to-music), "
+        f"or '{CLIP_MODEL}' (30s clips)."
+    )
+
+
 def _validate_requested_model(model: Any) -> tuple[str | None, str]:
     """Validate an explicit caller ``model`` override; returns ``(error, model_id)``."""
     if model is None:
@@ -359,16 +367,13 @@ def _validate_requested_model(model: Any) -> tuple[str | None, str]:
         )
     req_model = model.strip()
     if req_model in _DEPRECATED_MODELS:
-        return (
-            f"{req_model} is retired/deprecated and no longer supported. "
-            f"Use '{DEFAULT_MODEL}' (flagship), '{IMAGE_TO_MUSIC_MODEL}' (image-to-music), "
-            f"or '{CLIP_MODEL}' (30s clips).",
-            req_model,
-        )
+        return (_deprecated_model_error(req_model), req_model)
     if req_model not in _MODELS and not req_model.startswith("lyria-"):
         return (
-            f"Unsupported music model '{req_model}'. Use '{DEFAULT_MODEL}', "
-            f"'{IMAGE_TO_MUSIC_MODEL}', or '{CLIP_MODEL}'.",
+            (
+                f"Unsupported music model '{req_model}'. Use '{DEFAULT_MODEL}', "
+                f"'{IMAGE_TO_MUSIC_MODEL}', or '{CLIP_MODEL}'."
+            ),
             req_model,
         )
     return None, req_model
@@ -397,6 +402,8 @@ def _resolve_and_validate_music_request(
         return None, model_err, bad_model
 
     model_id, meta, explicit_model = resolve_music_model(model)
+    if model_id in _DEPRECATED_MODELS:
+        return None, _deprecated_model_error(model_id), model_id
     routed_from: str | None = None
 
     images, img_err = _normalize_image_urls(image_urls)
@@ -420,15 +427,19 @@ def _resolve_and_validate_music_request(
     if images and audio_ref:
         return (
             None,
-            "Cannot combine image_urls and audio_url in one call: use lyria-4 for "
-            "instrumental audio references or lyria-3.5 for image-to-music.",
+            (
+                "Cannot combine image_urls and audio_url in one call: use lyria-4 for "
+                "instrumental audio references or lyria-3.5 for image-to-music."
+            ),
             model_id,
         )
     if images and prev_id:
         return (
             None,
-            "Cannot combine image_urls with previous_interaction_id: Lyria 4 multi-turn "
-            "editing does not accept image inputs.",
+            (
+                "Cannot combine image_urls with previous_interaction_id: Lyria 4 multi-turn "
+                "editing does not accept image inputs."
+            ),
             model_id,
         )
 
@@ -437,8 +448,10 @@ def _resolve_and_validate_music_request(
         if explicit_model:
             return (
                 None,
-                f"{model_id} does not support image inputs. Use '{IMAGE_TO_MUSIC_MODEL}' "
-                f"for full-length image-to-music or '{CLIP_MODEL}' for 30s clips.",
+                (
+                    f"{model_id} does not support image inputs. Use '{IMAGE_TO_MUSIC_MODEL}' "
+                    f"for full-length image-to-music or '{CLIP_MODEL}' for 30s clips."
+                ),
                 model_id,
             )
         routed_from = model_id
@@ -448,15 +461,19 @@ def _resolve_and_validate_music_request(
     if audio_ref and not meta.get("supports_audio_ref", False):
         return (
             None,
-            f"{model_id} does not support instrumental audio references (audio_url). "
-            f"Use '{DEFAULT_MODEL}'.",
+            (
+                f"{model_id} does not support instrumental audio references (audio_url). "
+                f"Use '{DEFAULT_MODEL}'."
+            ),
             model_id,
         )
     if prev_id and not meta.get("supports_multi_turn", False):
         return (
             None,
-            f"{model_id} does not support multi-turn editing via previous_interaction_id. "
-            f"Use '{DEFAULT_MODEL}'.",
+            (
+                f"{model_id} does not support multi-turn editing via previous_interaction_id. "
+                f"Use '{DEFAULT_MODEL}'."
+            ),
             model_id,
         )
 
@@ -467,8 +484,10 @@ def _resolve_and_validate_music_request(
         if explicit_fmt:
             return (
                 None,
-                f"{model_id} returns MP3 audio only (WAV output is supported on "
-                f"'{DEFAULT_MODEL}' and '{IMAGE_TO_MUSIC_MODEL}').",
+                (
+                    f"{model_id} returns MP3 audio only (WAV output is supported on "
+                    f"'{DEFAULT_MODEL}' and '{IMAGE_TO_MUSIC_MODEL}')."
+                ),
                 model_id,
             )
         fmt = "mp3"
@@ -501,8 +520,10 @@ def _load_music_media_parts(
             if req.model_id == "lyria-4" and loaded_audio.mime_type not in _LYRIA4_AUDIO_REF_MIMES:
                 return (
                     None,
-                    f"Lyria 4 audio_url accepts purely instrumental WAV or MP3 files "
-                    f"(got {loaded_audio.mime_type}).",
+                    (
+                        f"Lyria 4 audio_url accepts purely instrumental WAV or MP3 files "
+                        f"(got {loaded_audio.mime_type})."
+                    ),
                     "invalid_audio_input",
                 )
             return [_media.to_interaction_content_part(loaded_audio)], None, None

@@ -276,6 +276,21 @@ class TestMusicGenerationAndRouting:
             assert res["error_type"] == "invalid_argument"
             assert "retired/deprecated" in res["error"]
 
+        # Retired models configured via env var or config.yaml also fail fast before any network call
+        monkeypatch.setenv("GEMINI_MUSIC_MODEL", "lyria-3-pro-preview")
+        env_retired = studio_music.generate_music("Techno beat")
+        assert env_retired["success"] is False
+        assert env_retired["error_type"] == "invalid_argument"
+        assert "retired/deprecated" in env_retired["error"]
+        monkeypatch.delenv("GEMINI_MUSIC_MODEL")
+
+        write_config(tmp_path, {"plugins": {"gemini-studio": {"music_model": "lyria-realtime-exp"}}})
+        cfg_retired = studio_music.generate_music("Techno beat")
+        assert cfg_retired["success"] is False
+        assert cfg_retired["error_type"] == "invalid_argument"
+        assert "retired/deprecated" in cfg_retired["error"]
+        write_config(tmp_path, {})
+
         assert studio_music.generate_music("Jazz", model="gpt-4")["error_type"] == "invalid_argument"
         assert studio_music.generate_music("Jazz", model=123)["error_type"] == "invalid_argument"  # type: ignore[arg-type]
         assert studio_music.generate_music("Jazz", audio_url="   ")["error_type"] == "invalid_argument"
