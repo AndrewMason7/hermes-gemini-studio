@@ -1,0 +1,105 @@
+name: gemini-studio
+version: 1.0.0
+requires_hermes: ">=0.21.5"
+description: "gemini_music_generate (Lyria 4 / 3.5 / 3 Clip)"
+author: "AndrewMason7"
+license: MIT
+homepage: https://github.com/AndrewMason7/hermes-gemini-studio
+kind: backend
+tags:
+  - gemini
+  - google
+  - multimedia
+  - nano-banana
+  - image-generation
+  - image-editing
+  - video-generation
+  - video-editing
+  - omni-flash
+  - music-generation
+  - lyria
+
+provides_tools:
+  - gemini_music_generate
+provides_hooks: []
+provides_middleware: []
+
+requires_env:
+  - GEMINI_API_KEY
+
+config_schema:
+  image_model:
+    type: str
+    default: gemini-nano-banana-2.1
+    label: "Default image model"
+    description: "Default Gemini Nano Banana image model ID (e.g. gemini-nano-banana-2.1 or gemini-nano-banana-3)."
+  image_size:
+    type: str
+    choices:
+      - "512"
+      - "1K"
+      - "2K"
+      - "4K"
+      - "8K"
+    default: "1K"
+    label: "Default image size"
+    description: "Output image resolution tier (model-dependent; 8K on Nano Banana 3 automatically opts into v1beta)."
+  thinking_level:
+    type: str
+    choices:
+      - minimal
+      - medium
+      - high
+    default: medium
+    label: "Image thinking level"
+    description: "Reasoning depth before Nano Banana image generation (minimal, medium, or high)."
+  video_model:
+    type: str
+    default: gemini-omni-1.2-flash
+    label: "Default video model"
+    description: "Default Gemini video model ID (gemini-omni-1.2-flash)."
+  video_resolution:
+    type: str
+    choices:
+      - "360p"
+      - "720p"
+      - "1080p"
+      - "4k"
+    default: "720p"
+    label: "Default video resolution"
+    description: "Default output resolution for Gemini Omni 1.2 Flash videos."
+  video_aspect_ratio:
+    type: str
+    choices:
+      - "16:9"
+      - "9:16"
+    default: "16:9"
+    label: "Default video aspect ratio"
+    description: "Default output aspect ratio for Gemini Omni 1.2 Flash videos."
+  video_duration:
+    type: int
+    default: 10
+    label: "Default video duration (s)"
+    description: "Default Gemini Omni 1.2 Flash video duration in seconds (3 to 15; 3 to 10 for transitions/extensions)."
+  music_model:
+    type: str
+    choices:
+      - lyria-4
+      - lyria-3.5
+      - lyria-3-clip-preview
+    default: lyria-4
+    label: "Default music model"
+    description: "Default Lyria music model (lyria-4 flagship 48 kHz; auto-routes to lyria-3.5 when image_urls are supplied)."
+  music_format:
+    type: str
+    choices:
+      - mp3
+      - wav
+    default: mp3
+    label: "Default music format"
+    description: "Default audio format for Lyria music generation (mp3 or uncompressed wav on lyria-4 / lyria-3.5)."
+  store:
+    type: bool
+    default: true
+    label: "Store interactions"
+    description: "Whether the Gemini Interactions API retains interactions server-side (required for multi-turn editing; set false to opt out)."

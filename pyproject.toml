@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68,<76"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hermes-gemini-studio"
+version = "1.0.0"
+description = "Unified zero-dependency Google Gemini multimedia plugin for Hermes Agent (Nano Banana image, Gemini Omni 1.2 Flash video, and Lyria 4/3.5 music)"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.11"
+dependencies = [
+    "requests>=2.31,<3",
+]
+
+[project.urls]
+Homepage = "https://github.com/AndrewMason7/hermes-gemini-studio"
+Repository = "https://github.com/AndrewMason7/hermes-gemini-studio"
+
+[project.entry-points."hermes_agent.plugins"]
+gemini-studio = "hermes_gemini_studio"
+
+[tool.setuptools]
+packages = ["hermes_gemini_studio"]
+
+[tool.setuptools.package-dir]
+hermes_gemini_studio = "."
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["N999"]
