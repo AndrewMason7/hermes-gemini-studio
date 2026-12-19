@@ -429,6 +429,49 @@ class TestVideoGenerationWorkflows:
         assert payload["store"] is False
         assert "background" not in payload
 
+    def test_store_opt_out_refuses_source_request_id_before_network(
+        self, video_provider, tmp_path: Path
+    ):
+        clip = tmp_path / "source.mp4"
+        clip.write_bytes(mp4_bytes())
+        write_config(tmp_path, {"plugins": {"gemini-studio": {"store": False}}})
+
+        with (
+            patch.object(
+                studio_media,
+                "load_media",
+                side_effect=AssertionError("must not load media when continuation is refused"),
+            ),
+            patch.object(
+                studio_client,
+                "post_interaction",
+                side_effect=AssertionError("must not call API when store=false and continuation requested"),
+            ),
+        ):
+            res = video_provider.generate(
+                "Extend this video by 5 seconds",
+                video_url=str(clip),
+                source_request_id="int_prev_77",
+                duration=5,
+            )
+
+        assert res["success"] is False
+        assert res["error_type"] == "invalid_argument"
+        assert "store=false" in res["error"]
+        assert "55 days" in res["error"]
+
+        with pytest.raises(ValueError, match="store=False"):
+            studio_video._build_video_request_payload(
+                model_id="gemini-omni-1.2-flash",
+                prompt="Extend",
+                media_parts=[],
+                aspect_ratio=None,
+                resolution=None,
+                duration=5,
+                previous_interaction_id="int_prev_77",
+                store_opt_out=True,
+            )
+
     def test_background_polling_localhost_http_e2e(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         events: list[tuple[str, str]] = []
         poll_count = {"n": 0}

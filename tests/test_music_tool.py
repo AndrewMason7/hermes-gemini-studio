@@ -90,7 +90,6 @@ class TestMusicGenerationAndRouting:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ):
         monkeypatch.setenv("GEMINI_API_KEY", "music-key")
-        write_config(tmp_path, {"plugins": {"gemini-studio": {"store": False}}})
         body = steps_body(b64=b64_wav(), media_type="audio", mime_type="audio/wav")
 
         with patch.object(studio_client, "post_interaction", return_value=(body, None)) as mock_post:
@@ -107,6 +106,38 @@ class TestMusicGenerationAndRouting:
         assert payload["response_format"] == {"type": "audio", "mime_type": "audio/wav"}
         assert payload["previous_interaction_id"] == "int_song_1"
         assert "store" not in payload
+
+    def test_store_opt_out_refuses_previous_interaction_id_before_network(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        monkeypatch.setenv("GEMINI_API_KEY", "music-key")
+        write_config(tmp_path, {"plugins": {"gemini-studio": {"store": False}}})
+
+        with patch.object(
+            studio_client,
+            "post_interaction",
+            side_effect=AssertionError("must not call API when store=false and continuation requested"),
+        ):
+            res = studio_music.generate_music(
+                "Replace synth lead with acoustic guitar",
+                output_format="wav",
+                previous_interaction_id="int_song_1",
+            )
+
+        assert res["success"] is False
+        assert res["error_type"] == "invalid_argument"
+        assert "store=false" in res["error"]
+        assert "55 days" in res["error"]
+
+        with pytest.raises(ValueError, match="store=False"):
+            studio_music._build_music_request_payload(
+                model_id="lyria-4",
+                prompt="Edit",
+                media_parts=[],
+                output_format="mp3",
+                previous_interaction_id="int_song_1",
+                store_opt_out=True,
+            )
 
     def test_image_to_music_auto_routes_from_lyria4_and_rejects_explicit_lyria4(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

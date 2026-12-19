@@ -1,9 +1,9 @@
-"""Hermes Gemini Studio — unified zero-dependency Google Gemini multimedia plugin.
+"""Hermes Gemini Studio: unified lightweight Google Gemini multimedia plugin.
 
 Built on a shared Google Gemini Interactions REST API core (:mod:`._client`)
 and bounded multimedia input pipeline (:mod:`._media`), using strictly
-published Hermes plugin APIs from ``plugin_api.json`` and zero extra SDK
-dependencies beyond ``requests``.
+published Hermes plugin APIs from ``plugin_api.json`` and only ``requests``
+as an external dependency (no Google/Gemini SDK).
 
 Registers:
 - :class:`GeminiImageGenProvider` (``provider="gemini"`` on ``image_generate``)

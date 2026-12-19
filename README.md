@@ -6,7 +6,7 @@
   <em>Generated live with <code>hermes-gemini-studio</code> (<code>gemini-nano-banana-3</code>, 2K 16:9).</em>
 </p>
 
-Unified, zero-dependency **Google Gemini Creative Suite** plugin for [Hermes Agent](https://github.com/NousResearch/hermes-agent) — bringing native **Image** (Nano Banana), **Video** (Gemini Omni 1.2 Flash), and **Music** (Lyria 4 / 3.5 / 3 Clip) generation and editing to Hermes using your own `GEMINI_API_KEY` (with `GOOGLE_API_KEY` fallback) and zero extra Python SDK dependencies beyond `requests`.
+Unified, lightweight **Google Gemini Creative Suite** plugin for [Hermes Agent](https://github.com/NousResearch/hermes-agent) bringing native **Image** (Nano Banana), **Video** (Gemini Omni 1.2 Flash), and **Music** (Lyria 4 / 3.5 / 3 Clip) generation and editing to Hermes using your own `GEMINI_API_KEY` (with `GOOGLE_API_KEY` fallback). Its only external Python dependency is `requests` (no Google/Gemini SDK required).
 
 ## Capabilities at a Glance
 
@@ -73,7 +73,7 @@ plugins:
     music_format: mp3                     # mp3 or wav (wav on lyria-4 / lyria-3.5)
 
     # Shared Interactions API setting
-    store: true                           # required for multi-turn editing; set false to opt out
+    store: true                           # default true (55d paid / 1d free retention on AI Studio); false opts out and refuses multi-turn continuations
 ```
 
 ### Optional Environment Overrides
@@ -106,6 +106,7 @@ Zero deprecated Gemini models (`gemini-2.5-*`, `imagen-*`, `veo-*`, `gemini-omni
 ## Security & Behavior Disclosure
 
 - **Network calls:** Sends image, video, and music prompts, optional reference media (images, videos, or instrumental audio clips), and the user's `GEMINI_API_KEY` (or `GOOGLE_API_KEY` fallback, read exclusively via `agent.secret_scope`) in the `x-goog-api-key` HTTP header to `https://generativelanguage.googleapis.com` (or the user-configured `GEMINI_BASE_URL`). Uses `/v1/interactions` for standard Nano Banana image calls, and `/v1beta/interactions` (including `GET /v1beta/interactions/{id}` polling for background video renders) for `v1beta`-only surfaces (`8K` Nano Banana 3, Gemini Omni 1.2 Flash video, and all Lyria music calls). API keys are never placed in URL query strings.
+- **Data storage & retention (`store`):** Defaults to `store: true` (matching Google's Interactions API default). On Google AI Studio (`generativelanguage.googleapis.com`), stored interactions are retained server-side for **55 days on the Paid Tier** (configurable in [AI Studio Logs](https://aistudio.google.com/logs) to 7, 14, 28, or 55 days) and **1 day on the Free Tier**. Setting `plugins.gemini-studio.store: false` sends `store: false` to opt out of server-side storage. While `store: false` is active, this plugin **refuses** multi-turn continuations (`source_request_id` for video and `previous_interaction_id` for music) with `invalid_argument` before any network call instead of silently overriding your opt-out, and omits `background: true` on video requests (so long 1080p/4K renders run synchronously and may hit proxy timeouts). If you route `GEMINI_BASE_URL` to a different backend, follow that backend's own retention policy.
 - **Input & output media safety:** Remote `http(s)://` input URLs are verified with Hermes's SSRF guard (`tools.url_safety.is_safe_url` + `create_ssrf_safe_client`) and streamed with a strict 20 MB per-item cap and 40 MB cumulative batch cap (`load_media_batch`). Local file paths are checked with `agent.file_safety.get_read_block_error`, opened with `os.O_NOFOLLOW` (refusing symlinks), verified as regular files and bounded to 20 MB via `os.fstat` before reading, and validated strictly via magic-byte MIME sniffing matching each modality. URI-delivered outputs are fetched via `download_output_media_bytes` with exact same-origin auth scoping, manual redirect handling (up to 5 hops with an irreversible auth-drop latch whenever any hop leaves `api_base`), SSRF protection on non-same-origin hops, and bounded streaming caps (100 MB images/audio, 200 MB video).
 - **Local writes:** Generated images are written under `$HERMES_HOME/cache/generated/images/` (`save_b64_image`), generated videos under `$HERMES_HOME/cache/generated/videos/` (`save_b64_video` / `save_bytes_video`), and generated music tracks atomically under `$HERMES_HOME/cache/generated/music/`.
 - **Billing & regional notes:** Requests are billed directly to the Google AI Studio / Google Cloud project associated with your API key (`gemini-nano-banana-3` and `lyria-4` require a paid tier). Uploading videos for video editing or extension on Gemini Omni 1.2 Flash is restricted by Google in the EEA, Switzerland, the UK, and some US states; Lyria 4 `audio_url` references must be purely instrumental WAV or MP3 clips (≥3s, ≤5 min).

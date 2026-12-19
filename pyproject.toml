@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "hermes-gemini-studio"
 version = "1.0.0"
-description = "Unified zero-dependency Google Gemini multimedia plugin for Hermes Agent (Nano Banana image, Gemini Omni 1.2 Flash video, and Lyria 4/3.5 music)"
+description = "Unified lightweight Google Gemini multimedia plugin for Hermes Agent (requests only, no Gemini SDK; Nano Banana image, Gemini Omni 1.2 Flash video, and Lyria 4/3.5 music)"
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.11"

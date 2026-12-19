@@ -332,7 +332,11 @@ def _build_music_request_payload(
         payload["response_format"] = {"type": "audio", "mime_type": "audio/wav"}
     if previous_interaction_id:
         payload["previous_interaction_id"] = previous_interaction_id
-    if store_opt_out and not previous_interaction_id:
+    if store_opt_out and previous_interaction_id:
+        raise ValueError(
+            "Cannot send previous_interaction_id when store=False (server-side storage opt-out is active)."
+        )
+    if store_opt_out:
         payload["store"] = False
     return payload
 
@@ -423,6 +427,19 @@ def _resolve_and_validate_music_request(
     )
     if prev_err:
         return None, prev_err, model_id
+
+    if prev_id and plugin_cfg.get("store") is False:
+        return (
+            None,
+            (
+                "Multi-turn music editing via previous_interaction_id requires server-side "
+                "interaction storage, which is disabled because store=false is configured. "
+                "Set plugins.gemini-studio.store to true (note: Google AI Studio retains stored "
+                "interactions by default for 55 days on Paid Tier or 1 day on Free Tier) to allow "
+                "continuations, or omit previous_interaction_id to generate a new track."
+            ),
+            model_id,
+        )
 
     if images and audio_ref:
         return (

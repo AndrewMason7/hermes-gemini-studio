@@ -246,7 +246,11 @@ def _build_video_request_payload(
     }
     if previous_interaction_id:
         payload["previous_interaction_id"] = previous_interaction_id
-    if store_opt_out and not previous_interaction_id:
+    if store_opt_out and previous_interaction_id:
+        raise ValueError(
+            "Cannot send previous_interaction_id when store=False (server-side storage opt-out is active)."
+        )
+    if store_opt_out:
         payload["store"] = False
     else:
         # Background execution avoids 60s HTTP proxy disconnects on 1080p/4K renders.
@@ -795,6 +799,16 @@ class GeminiVideoGenProvider(VideoGenProvider):
             return fail(input_err or "Invalid video input", "invalid_argument")
 
         video_cfg = _load_effective_video_config()
+        store_opt_out = video_cfg.get("store") is False
+        if store_opt_out and validated.previous_interaction_id:
+            return fail(
+                "Multi-turn video editing/extension via source_request_id requires server-side "
+                "interaction storage, which is disabled because store=false is configured. "
+                "Set plugins.gemini-studio.store to true (note: Google AI Studio retains stored "
+                "interactions by default for 55 days on Paid Tier or 1 day on Free Tier) to allow "
+                "continuations, or pass video_url directly as a new request instead.",
+                "invalid_argument",
+            )
         effective_aspect, effective_res, effective_duration, param_err = (
             _resolve_and_validate_video_params(
                 validated,
@@ -826,7 +840,7 @@ class GeminiVideoGenProvider(VideoGenProvider):
             resolution=effective_res,
             duration=effective_duration,
             previous_interaction_id=validated.previous_interaction_id,
-            store_opt_out=(video_cfg.get("store") is False),
+            store_opt_out=store_opt_out,
         )
 
         timeout = _select_video_timeout(effective_res, effective_duration)

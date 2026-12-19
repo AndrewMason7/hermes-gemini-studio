@@ -102,4 +102,4 @@ config_schema:
     type: bool
     default: true
     label: "Store interactions"
-    description: "Whether the Gemini Interactions API retains interactions server-side (required for multi-turn editing; set false to opt out)."
+    description: "Whether the Gemini Interactions API retains interactions server-side. Default true (Google AI Studio retains interactions for 55 days on Paid Tier, configurable to 7/14/28/55 days, or 1 day on Free Tier). Set false to opt out; multi-turn continuations (source_request_id / previous_interaction_id) and async background video polling are disabled and continuations are refused while false."
