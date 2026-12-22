@@ -258,6 +258,24 @@ def classify_http_error(
     return HttpFailure(f"{operation} failed: {exc}", "api_error")
 
 
+def _reject_redirect_response(
+    response: Any,
+    *,
+    operation: str,
+) -> HttpFailure | None:
+    """Reject 3xx replies so ``x-goog-api-key`` never follows a redirect off-host."""
+    status = getattr(response, "status_code", None)
+    if isinstance(status, int) and not isinstance(status, bool) and 300 <= status < 400:
+        close = getattr(response, "close", None)
+        if callable(close):
+            close()
+        return HttpFailure(
+            f"{operation} failed ({status}): unexpected redirect refused to keep API key on the configured host",
+            "api_error",
+        )
+    return None
+
+
 def _parse_json_object_response(
     response: Any,
     *,
@@ -292,7 +310,15 @@ def post_interaction(
     requester = session if session is not None else requests
 
     try:
-        response = requester.post(url, headers=headers, json=payload, timeout=timeout)
+        response = requester.post(
+            url,
+            headers=headers,
+            json=payload,
+            timeout=timeout,
+            allow_redirects=False,
+        )
+        if failure := _reject_redirect_response(response, operation=operation):
+            return None, failure
         response.raise_for_status()
     except requests.RequestException as exc:
         logger.debug("%s HTTP request failed", operation, exc_info=True)
@@ -322,7 +348,14 @@ def get_interaction(
     requester = session if session is not None else requests
 
     try:
-        response = requester.get(url, headers=headers, timeout=timeout)
+        response = requester.get(
+            url,
+            headers=headers,
+            timeout=timeout,
+            allow_redirects=False,
+        )
+        if failure := _reject_redirect_response(response, operation=operation):
+            return None, failure
         response.raise_for_status()
     except requests.RequestException as exc:
         logger.debug("%s HTTP request failed", operation, exc_info=True)

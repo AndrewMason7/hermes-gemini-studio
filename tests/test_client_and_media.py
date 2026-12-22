@@ -329,6 +329,7 @@ class TestClientOutputsAndErrors:
         assert session.post.call_args.args[0] == "https://example.test/v1beta/interactions"
         assert session.post.call_args.kwargs["headers"]["x-goog-api-key"] == "k"
         assert session.post.call_args.kwargs["headers"]["Api-Revision"] == studio_client.API_REVISION
+        assert session.post.call_args.kwargs["allow_redirects"] is False
 
         fake_resp.json.side_effect = ValueError("bad json")
         body2, failure2 = studio_client.post_interaction(
@@ -339,6 +340,111 @@ class TestClientOutputsAndErrors:
         )
         assert body2 is None
         assert failure2 is not None and failure2.error_type == "invalid_response"
+
+    @pytest.mark.parametrize("status_code", [301, 302, 303, 307, 308])
+    def test_post_and_get_interaction_refuse_3xx_responses(self, status_code: int):
+        fake_resp = MagicMock()
+        fake_resp.status_code = status_code
+        session = MagicMock()
+        session.post.return_value = fake_resp
+        session.get.return_value = fake_resp
+
+        p_body, p_fail = studio_client.post_interaction(
+            {"model": "m", "input": "hi"},
+            api_key="secret-key",
+            api_base="https://example.test",
+            session=session,
+        )
+        assert p_body is None
+        assert p_fail is not None and p_fail.error_type == "api_error"
+        assert f"({status_code})" in p_fail.error
+        assert "redirect" in p_fail.error.lower()
+        assert session.post.call_args.kwargs["allow_redirects"] is False
+
+        g_body, g_fail = studio_client.get_interaction(
+            "int_1",
+            api_key="secret-key",
+            api_base="https://example.test",
+            session=session,
+        )
+        assert g_body is None
+        assert g_fail is not None and g_fail.error_type == "api_error"
+        assert f"({status_code})" in g_fail.error
+        assert "redirect" in g_fail.error.lower()
+        assert session.get.call_args.kwargs["allow_redirects"] is False
+        assert fake_resp.json.call_count == 0
+        assert fake_resp.close.call_count == 2
+
+    def test_post_and_get_interaction_do_not_follow_cross_origin_redirects(self):
+        target_hits: list[tuple[str, str | None]] = []
+
+        class _TargetHandler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                target_hits.append(("POST", self.headers.get("x-goog-api-key")))
+                self.send_response(200)
+                self.end_headers()
+
+            def do_GET(self):
+                target_hits.append(("GET", self.headers.get("x-goog-api-key")))
+                self.send_response(200)
+                self.end_headers()
+
+            def log_message(self, format, *args):
+                pass
+
+        target_server = ThreadingHTTPServer(("127.0.0.1", 0), _TargetHandler)
+        target_port = target_server.server_address[1]
+
+        class _RedirectHandler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.send_response(307)
+                self.send_header("Location", f"http://127.0.0.1:{target_port}/steal")
+                self.end_headers()
+
+            def do_GET(self):
+                self.send_response(302)
+                self.send_header("Location", f"http://127.0.0.1:{target_port}/steal")
+                self.end_headers()
+
+            def log_message(self, format, *args):
+                pass
+
+        origin_server = ThreadingHTTPServer(("127.0.0.1", 0), _RedirectHandler)
+        origin_port = origin_server.server_address[1]
+
+        target_thread = threading.Thread(target=target_server.serve_forever, daemon=True)
+        origin_thread = threading.Thread(target=origin_server.serve_forever, daemon=True)
+        target_thread.start()
+        origin_thread.start()
+        try:
+            origin_base = f"http://127.0.0.1:{origin_port}"
+            p_body, p_fail = studio_client.post_interaction(
+                {"model": "m", "input": "hi"},
+                api_key="top-secret-gemini-key",
+                api_base=origin_base,
+            )
+            assert p_body is None
+            assert p_fail is not None and p_fail.error_type == "api_error"
+            assert "(307)" in p_fail.error
+            assert "top-secret-gemini-key" not in p_fail.error
+
+            g_body, g_fail = studio_client.get_interaction(
+                "int_redirect",
+                api_key="top-secret-gemini-key",
+                api_base=origin_base,
+                use_beta=True,
+            )
+            assert g_body is None
+            assert g_fail is not None and g_fail.error_type == "api_error"
+            assert "(302)" in g_fail.error
+            assert "top-secret-gemini-key" not in g_fail.error
+
+            assert target_hits == []
+        finally:
+            origin_server.shutdown()
+            origin_server.server_close()
+            target_server.shutdown()
+            target_server.server_close()
 
     def test_get_interaction_headers_blank_id_and_localhost_roundtrip(self):
         body_blank, fail_blank = studio_client.get_interaction("  ", api_key="k")
